@@ -12,6 +12,7 @@ import {
   Maximize2
 } from 'lucide-react';
 import { deleteFile, getDownloadUrl } from '../utils/api';
+import { downloadFile } from '../utils/download';
 import useFileContentUrl from '../hooks/useFileContentUrl';
 
 function GalleryThumbnail({ file }) {
@@ -30,6 +31,7 @@ export default function MediaGallery({ files = [], subjects = [], onFileDeleted 
   const [activeImage, setActiveImage] = useState(null);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [rotation, setRotation] = useState(0);
+  const [isDownloading, setIsDownloading] = useState(false);
   const activeImageUrl = useFileContentUrl(activeImage);
 
   const imageFiles = files.filter((f) => f.type === 'image');
@@ -50,6 +52,21 @@ export default function MediaGallery({ files = [], subjects = [], onFileDeleted 
 
   const handleRotate = () => {
     setRotation((prev) => (prev + 90) % 360);
+  };
+
+  const handleDownload = async () => {
+    if (!activeImage || !activeImageUrl || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      await downloadFile(
+        getDownloadUrl(activeImageUrl),
+        activeImage.originalName || activeImage.title
+      );
+    } catch (error) {
+      if (error.name !== 'AbortError') window.alert(error.message || 'تعذر تنزيل الملف');
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const handleDelete = async (file, e) => {
@@ -155,16 +172,15 @@ export default function MediaGallery({ files = [], subjects = [], onFileDeleted 
               >
                 <RotateCw className="w-4 h-4" />
               </button>
-              <a
-                href={activeImageUrl ? getDownloadUrl(activeImageUrl) : undefined}
-                download
-                target="_blank"
-                rel="noreferrer"
-                className="p-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs transition"
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={!activeImageUrl || isDownloading}
+                className="p-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-xl text-xs transition"
                 title="تحميل"
               >
                 <Download className="w-4 h-4" />
-              </a>
+              </button>
               <button
                 onClick={closeLightbox}
                 className="p-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs transition ml-2"

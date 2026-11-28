@@ -15,12 +15,14 @@ import {
   Send
 } from 'lucide-react';
 import { updateFile, deleteFile, createNote, getDownloadUrl } from '../utils/api';
+import { downloadFile } from '../utils/download';
 import useFileContentUrl from '../hooks/useFileContentUrl';
 
 export default function PdfReader({ files = [], subjects = [], onFileUpdated, onFileDeleted }) {
   const [selectedPdf, setSelectedPdf] = useState(null);
   const [noteText, setNoteText] = useState('');
   const [isSplitNoteOpen, setIsSplitNoteOpen] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
   const pdfContentUrl = useFileContentUrl(selectedPdf);
 
   const pdfFiles = files.filter((f) => f.type === 'pdf');
@@ -60,6 +62,21 @@ export default function PdfReader({ files = [], subjects = [], onFileUpdated, on
       alert('تم حفظ الملاحظة بنجاح!');
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!selectedPdf || !pdfContentUrl || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      await downloadFile(
+        getDownloadUrl(pdfContentUrl),
+        selectedPdf.originalName || `${selectedPdf.title}.pdf`
+      );
+    } catch (error) {
+      if (error.name !== 'AbortError') window.alert(error.message || 'تعذر تنزيل الملف');
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -111,16 +128,15 @@ export default function PdfReader({ files = [], subjects = [], onFileUpdated, on
               <span className="hidden sm:inline">تدوين ملاحظات</span>
             </button>
 
-            <a
-              href={pdfContentUrl ? getDownloadUrl(pdfContentUrl) : undefined}
-              download
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={!pdfContentUrl || isDownloading}
               className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition"
               title="تحميل الملف"
             >
               <Download className="w-4 h-4" />
-            </a>
+            </button>
           </div>
         </div>
 

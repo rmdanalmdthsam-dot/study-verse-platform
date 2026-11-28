@@ -1,4 +1,5 @@
 import { uploadPresigned } from '@vercel/blob/client';
+import { playDownloadSound } from './download';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 if (import.meta.env.PROD && BASE_URL && !BASE_URL.startsWith('https://')) {
@@ -153,6 +154,7 @@ export async function downloadBackup(onProgress) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
     }
+    playDownloadSound();
     if (onProgress) onProgress(100);
   } catch (error) {
     if (fileHandle && output && typeof output.abort === 'function') {

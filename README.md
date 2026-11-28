@@ -93,21 +93,22 @@
 
 يتحقق الخادم من صيغة البريد الإلكتروني في التسجيل والدخول، ولا يقبل Google إلا إذا أكد المزود أن البريد موثّق. يظهر زرا Google وFacebook بعد إعداد بيانات تطبيق OAuth على الخادم؛ لا تضع مفاتيح المزود في الواجهة أو متغيرات `VITE_`.
 
-أضف المتغيرات التالية إلى بيئة الخادم فقط:
+لتفعيل دخول Google لأي مستخدم، أنشئ مشروع OAuth من Google Cloud Console:
+
+1. فعّل Google Auth Platform، واضبط Audience على **External**. أثناء حالة **Testing** لن يتمكن من الدخول إلا المستخدمون المضافون كـ test users؛ انشر التطبيق للإتاحة العامة واتبع أي متطلبات تحقق تعرضها Google.
+2. أنشئ OAuth client من نوع **Web application**، وأضف رابط الرجوع إلى **Authorized redirect URIs**. إذا كانت الواجهة وAPI على نطاق Vercel نفسه، استخدم `https://your-domain.example/api/auth/google/callback`. إذا كان الـAPI على نطاق مستقل، استخدم نطاقه بدلاً من نطاق الواجهة.
+3. أضف هذه المتغيرات إلى **Vercel → Project → Settings → Environment Variables** لبيئة الإنتاج (وأي بيئة اختبار تريد تفعيل Google فيها):
 
 ```env
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-FACEBOOK_APP_ID=
-FACEBOOK_APP_SECRET=
+GOOGLE_CLIENT_ID=<OAuth client ID>
+GOOGLE_CLIENT_SECRET=<OAuth client secret>
 AUTH_CALLBACK_BASE_URL=https://your-api.example
 PUBLIC_APP_URL=https://your-app.example
 ```
 
-أنشئ OAuth client في Google وFacebook، وسجّل عناوين الرجوع المطابقة تماماً:
-`https://your-api.example/api/auth/google/callback` و
-`https://your-api.example/api/auth/facebook/callback`.
-استخدم HTTPS في الإنتاج، وأضف أصل واجهة الويب إلى `CORS_ORIGINS` إذا كان عنوانها مختلفاً عن عنوان API. لا يتم ربط تسجيل اجتماعي تلقائياً بحساب موجود له البريد نفسه؛ سجّل الدخول بالطريقة الأصلية لتجنب الاستيلاء على الحساب.
+`AUTH_CALLBACK_BASE_URL` هو أصل API فقط، و`PUBLIC_APP_URL` هو أصل الواجهة فقط؛ إذا استضافهما Vercel على النطاق نفسه، تكون القيمتان ذلك الأصل نفسه. سجّل عنوان الرجوع المطابق تماماً: `https://your-api.example/api/auth/google/callback`. بعد حفظ المتغيرات، أعد نشر بيئة Vercel ليقرأها الخادم. تظهر Google كطريقة دخول عند ضبط المتغيرات الأربعة المطلوبة؛ لا تستخدم بادئة `VITE_` ولا ترسل Client Secret للمتصفح. لا يتم ربط تسجيل اجتماعي تلقائياً بحساب موجود له البريد نفسه؛ سجّل الدخول بالطريقة الأصلية لتجنب الاستيلاء على الحساب.
+
+لتفعيل Facebook أيضاً، أضف `FACEBOOK_APP_ID` و`FACEBOOK_APP_SECRET` إلى بيئة الخادم، وسجّل `https://your-api.example/api/auth/facebook/callback` في إعدادات OAuth الخاصة به. استخدم HTTPS في الإنتاج، وأضف أصل واجهة الويب إلى `CORS_ORIGINS` إذا كان عنوانها مختلفاً عن عنوان API.
 
 التحقق للبريد وكلمة المرور يرفض العناوين غير الصحيحة شكلياً، لكنه لا يرسل رسالة تأكيد ولا يثبت امتلاك صندوق البريد. يلزم إعداد خدمة بريد موثوقة إذا أُريد تفعيل روابط تأكيد البريد.
 
