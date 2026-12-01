@@ -75,6 +75,7 @@ export default function DashboardOverview({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <div
           onClick={() => setActiveTab('pdf')}
+          data-click-sound
           className="p-4 bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-rose-500/40 rounded-2xl cursor-pointer transition flex items-center justify-between"
         >
           <div>
@@ -88,6 +89,7 @@ export default function DashboardOverview({
 
         <div
           onClick={() => setActiveTab('video')}
+          data-click-sound
           className="p-4 bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-amber-500/40 rounded-2xl cursor-pointer transition flex items-center justify-between"
         >
           <div>
@@ -101,6 +103,7 @@ export default function DashboardOverview({
 
         <div
           onClick={() => setActiveTab('flashcards')}
+          data-click-sound
           className="p-4 bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-purple-500/40 rounded-2xl cursor-pointer transition flex items-center justify-between"
         >
           <div>
@@ -114,6 +117,7 @@ export default function DashboardOverview({
 
         <div
           onClick={() => setActiveTab('notes')}
+          data-click-sound
           className="p-4 bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 rounded-2xl cursor-pointer transition flex items-center justify-between"
         >
           <div>

@@ -1,4 +1,4 @@
-export function playDownloadSound() {
+function playTone(frequency, volume, duration) {
   const AudioContextConstructor = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AudioContextConstructor) return false;
 
@@ -10,22 +10,30 @@ export function playDownloadSound() {
     const startTime = context.currentTime;
 
     oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(1250, startTime);
+    oscillator.frequency.setValueAtTime(frequency, startTime);
     gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.07, startTime + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.055);
+    gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration - 0.005);
     oscillator.connect(gain);
     gain.connect(context.destination);
     oscillator.onended = () => { void context.close(); };
 
     if (context.state === 'suspended') void context.resume().catch(() => {});
     oscillator.start(startTime);
-    oscillator.stop(startTime + 0.06);
+    oscillator.stop(startTime + duration);
     return true;
   } catch {
     if (context && context.state !== 'closed') void context.close();
     return false;
   }
+}
+
+export function playDownloadSound() {
+  return playTone(1250, 0.07, 0.06);
+}
+
+export function playInteractionSound() {
+  return playTone(880, 0.025, 0.045);
 }
 
 export async function downloadFile(url, filename) {

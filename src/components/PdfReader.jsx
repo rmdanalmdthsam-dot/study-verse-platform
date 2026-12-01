@@ -131,6 +131,7 @@ export default function PdfReader({ files = [], subjects = [], onFileUpdated, on
             <button
               type="button"
               onClick={handleDownload}
+              data-click-sound="off"
               disabled={!pdfContentUrl || isDownloading}
               className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition"
               title="تحميل الملف"

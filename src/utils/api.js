@@ -227,10 +227,10 @@ export async function logout() {
 export async function fetchSyncInfo() {
   try {
     const res = await fetch(`${BASE_URL}/api/sync/info`);
-    if (!res.ok) return null;
+    if (!res.ok) return { error: 'تعذر تجهيز رابط ربط الجهاز' };
     return await res.json();
   } catch {
-    return null;
+    return { error: 'تعذر الاتصال بالخادم لتجهيز رابط ربط الجهاز' };
   }
 }
 
@@ -334,7 +334,11 @@ function uploadFileToLocalServer(formData, onProgress) {
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        try { resolve(JSON.parse(xhr.responseText)); } catch { resolve({}); }
+        try {
+          resolve(JSON.parse(xhr.responseText));
+        } catch {
+          reject(new Error('تعذر قراءة استجابة الخادم بعد رفع الملف'));
+        }
       } else {
         try {
           const err = JSON.parse(xhr.responseText);

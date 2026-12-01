@@ -55,6 +55,7 @@ export default function Navbar({
               <span className="font-bold text-white max-w-[100px] truncate">{currentUser.name}</span>
               <button
                 onClick={onBackup}
+                data-click-sound="off"
                 disabled={isBackingUp}
                 title={isBackingUp ? `جارٍ تجهيز النسخة الاحتياطية ${backupProgress}%` : 'تنزيل نسخة احتياطية كاملة'}
                 aria-label={isBackingUp ? `جارٍ تجهيز النسخة الاحتياطية ${backupProgress}%` : 'تنزيل نسخة احتياطية كاملة'}
