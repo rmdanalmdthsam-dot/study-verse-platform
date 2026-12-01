@@ -3,18 +3,25 @@ import { Smartphone, QrCode, Wifi, Cloud, Check, Copy, X } from 'lucide-react';
 
 export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   if (!isOpen) return null;
 
   const phoneUrl = syncInfo?.phoneUrl || '';
   const qrCode = syncInfo?.qrCodeDataUrl;
-  const localIp = syncInfo?.localIp || '192.168.x.x';
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!phoneUrl) return;
-    navigator.clipboard.writeText(phoneUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(phoneUrl);
+      setCopyError('');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      setCopyError('تعذر نسخ الرابط تلقائياً؛ حدده وانسخه يدوياً');
+    }
   };
 
   return (
@@ -49,7 +56,7 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
           <div className="flex flex-col items-center justify-center p-4 bg-slate-950/80 border border-slate-800 rounded-xl text-center">
             {qrCode ? (
               <div className="p-2 bg-white rounded-xl shadow-lg shadow-indigo-500/10 mb-3">
-                <img src={qrCode} alt="Phone QR Code" className="w-48 h-48 rounded-lg object-contain" />
+                <img src={qrCode} alt="رمز QR لفتح المنصة على جهاز آخر" className="w-48 h-48 rounded-lg object-contain" />
               </div>
             ) : (
               <div className="w-48 h-48 p-4 bg-slate-800 rounded-xl flex flex-col items-center justify-center gap-3 text-slate-300 mb-3">
@@ -58,7 +65,11 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
               </div>
             )}
             <p className="text-sm font-semibold text-indigo-300 flex items-center gap-1.5">
-              <QrCode className="w-4 h-4" /> {phoneUrl ? 'امسح الكود بكاميرا الموبايل لفتح المنصة فوراً' : 'يتطلب الربط الآمن فتح المنصة عبر HTTPS'}
+              <QrCode className="w-4 h-4" /> {qrCode
+                ? 'امسح الكود لفتح المنصة، ثم سجّل الدخول بنفس الحساب لمزامنة ملفاتك'
+                : phoneUrl
+                  ? 'استخدم الرابط أدناه؛ رمز QR غير متاح حالياً'
+                  : syncInfo?.error || 'جارٍ تجهيز رابط الربط الآمن'}
             </p>
           </div>
 
@@ -71,6 +82,7 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
               <input
                 type="text"
                 readOnly
+                onFocus={(event) => event.target.select()}
                 value={phoneUrl}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-indigo-300 font-mono focus:outline-none"
               />
@@ -83,6 +95,7 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
                 {copied ? 'تم النسخ' : 'نسخ'}
               </button>
             </div>
+            {copyError && <p role="status" className="mt-2 text-xs text-rose-300">{copyError}</p>}
           </div>
 
           {/* Steps & Features */}
@@ -92,7 +105,7 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
               <div>
                 <span className="font-bold text-slate-200 block mb-0.5">شبكة Wi-Fi واحدة</span>
                 <span className="text-slate-400 leading-relaxed">
-                  تأكد أن هاتفك واللابتوب متصلان بنفس شبكة الواي فاي للربط المباشر.
+                  تأكد من اتصال الجهازين بالإنترنت؛ لا يلزم أن يكونا على الشبكة نفسها.
                 </span>
               </div>
             </div>
@@ -111,7 +124,7 @@ export default function DevicePairingModal({ isOpen, onClose, syncInfo }) {
 
         {/* Footer */}
         <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between">
-          <span className="text-xs text-slate-500 font-mono">IP: {localIp}</span>
+          <span className="text-xs text-slate-500">الربط لا يشارك كلمة المرور أو رمز الدخول عبر QR</span>
           <button
             onClick={onClose}
             className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-semibold transition"

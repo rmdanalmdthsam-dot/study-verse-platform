@@ -13,6 +13,7 @@ import PomodoroTimer from './components/PomodoroTimer';
 import DevicePairingModal from './components/DevicePairingModal';
 import UploadModal from './components/UploadModal';
 import AuthModal from './components/AuthModal';
+import { playInteractionSound } from './utils/download';
 
 import {
   getCurrentUser,
@@ -40,6 +41,20 @@ export default function App() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isPairingOpen, setIsPairingOpen] = useState(false);
   const [backupProgress, setBackupProgress] = useState(null);
+
+  useEffect(() => {
+    const handleInteractiveClick = (event) => {
+      if (!(event.target instanceof Element)) return;
+      const control = event.target.closest('button, a[href], [role="button"], [data-click-sound]');
+      if (!control || control.hidden || control.closest('[hidden]') ||
+        control.matches(':disabled, [aria-disabled="true"], [data-click-sound="off"]') ||
+        control.closest('[data-click-sound="off"]')) return;
+      playInteractionSound();
+    };
+
+    document.addEventListener('click', handleInteractiveClick);
+    return () => document.removeEventListener('click', handleInteractiveClick);
+  }, []);
 
   useEffect(() => {
     if (currentUser && getAuthToken()) {

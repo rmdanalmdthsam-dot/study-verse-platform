@@ -175,6 +175,7 @@ export default function MediaGallery({ files = [], subjects = [], onFileDeleted 
               <button
                 type="button"
                 onClick={handleDownload}
+                data-click-sound="off"
                 disabled={!activeImageUrl || isDownloading}
                 className="p-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-xl text-xs transition"
                 title="تحميل"

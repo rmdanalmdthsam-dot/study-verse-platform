@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadFile } from './download.js';
+import { downloadFile, playInteractionSound } from './download.js';
 
 function installDownloadMocks(context, { response }) {
   const originalFetch = globalThis.fetch;
@@ -87,4 +87,13 @@ test('failed downloads do not play a tick or start a file save', async (context)
 
   assert.equal(calls.clicked, 0);
   assert.equal(calls.sound, 0);
+});
+
+test('interactive controls can play the shared, browser-compatible feedback sound', async (context) => {
+  const calls = installDownloadMocks(context, {
+    response: { ok: true, blob: async () => new Blob(['file']) }
+  });
+
+  assert.equal(playInteractionSound(), true);
+  assert.equal(calls.sound, 1);
 });

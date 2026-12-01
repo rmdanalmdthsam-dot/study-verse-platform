@@ -10,6 +10,7 @@ import { Readable } from 'stream';
 import { del, get, head, issueSignedToken } from '@vercel/blob';
 import { handleUploadPresigned } from '@vercel/blob/client';
 import { fileURLToPath } from 'url';
+import { resolvePairingUrl } from './pairing.js';
 import {
   getDb,
   saveDb,
@@ -715,11 +716,16 @@ app.post('/api/auth/logout', auth, async (req, res) => {
 // Sync & Device Pairing
 app.get('/api/sync/info', async (req, res) => {
   const localIp = getLocalIp();
-  const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
-    .split(',')[0].trim().toLowerCase();
-  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
-  const isHttps = req.secure || forwardedProto === 'https' || process.env.VERCEL === '1';
-  const phoneUrl = isHttps && host ? `https://${host}` : null;
+  const phoneUrl = resolvePairingUrl({
+    publicAppUrl: process.env.PUBLIC_APP_URL,
+    host: req.headers.host,
+    forwardedHost: req.headers['x-forwarded-host'],
+    forwardedProto: req.headers['x-forwarded-proto'],
+    secure: req.secure,
+    vercel: process.env.VERCEL === '1'
+  });
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   if (!phoneUrl) {
     return res.json({
       localIp,
@@ -732,7 +738,7 @@ app.get('/api/sync/info', async (req, res) => {
     const qrCodeDataUrl = await QRCode.toDataURL(phoneUrl, { margin: 2, scale: 7 });
     res.json({ localIp, phoneUrl, qrCodeDataUrl });
   } catch {
-    res.json({ localIp, phoneUrl, qrCodeDataUrl: null });
+    res.json({ localIp, phoneUrl, qrCodeDataUrl: null, error: 'تعذر إنشاء رمز QR، استخدم الرابط المباشر' });
   }
 });
 
@@ -841,7 +847,7 @@ app.post('/api/files/upload', auth, upload.single('file'), (req, res) => {
 
   const db = getDb();
   const newFile = {
-    id: `file_${Date.now()}`,
+    id: `file_${crypto.randomUUID()}`,
     userId: req.userId,
     title: title || req.file.originalname,
     filename: req.file.filename,

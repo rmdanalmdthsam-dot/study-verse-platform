@@ -1,14 +1,16 @@
 import React, { useState, useRef } from 'react';
-import { Upload, FileText, Video, Image as ImageIcon, Music, X, Check, Camera, AlertCircle } from 'lucide-react';
+import { Upload, X, Check, Camera, AlertCircle } from 'lucide-react';
 import { uploadFile } from '../utils/api';
+import { getUploadSelectionError, getUploadTitle, uploadFiles } from '../utils/uploadBatch';
 
 export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSuccess }) {
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [title, setTitle] = useState('');
   const [subjectId, setSubjectId] = useState(subjects[0]?.id || '');
   const [tags, setTags] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [currentFile, setCurrentFile] = useState('');
   const [error, setError] = useState(null);
 
   const fileInputRef = useRef(null);
@@ -16,33 +18,36 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
 
   if (!isOpen) return null;
 
-  const handleFileChange = (e) => {
-    const selected = e.target.files[0];
-    if (selected) {
-      setFile(selected);
-      if (!title) {
-        setTitle(selected.name.replace(/\.[^/.]+$/, ''));
-      }
-      setError(null);
+  const handleFilesSelected = (selection) => {
+    const selectedFiles = Array.from(selection || []);
+    const selectionError = getUploadSelectionError(selectedFiles);
+    if (selectionError) {
+      setFiles([]);
+      setTitle('');
+      setError(selectionError);
+      return;
     }
+
+    setFiles(selectedFiles);
+    setTitle(selectedFiles.length === 1 ? getUploadTitle(selectedFiles[0]) : '');
+    setError(null);
+  };
+
+  const handleFileChange = (e) => {
+    handleFilesSelected(e.target.files);
+    e.target.value = '';
   };
 
   const handleDrop = (e) => {
     e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const dropped = e.dataTransfer.files[0];
-      setFile(dropped);
-      if (!title) {
-        setTitle(dropped.name.replace(/\.[^/.]+$/, ''));
-      }
-      setError(null);
-    }
+    handleFilesSelected(e.dataTransfer.files);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file) {
-      setError('يرجى اختيار ملف لرفعه');
+    const selectionError = getUploadSelectionError(files);
+    if (selectionError) {
+      setError(selectionError);
       return;
     }
 
@@ -50,27 +55,47 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
     setUploadProgress(0);
     setError(null);
 
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('title', title || file.name);
-    formData.append('subjectId', subjectId || subjects[0]?.id || '');
-    formData.append('tags', tags);
-
     try {
-      const res = await uploadFile(formData, (progress) => {
+      const result = await uploadFiles(files, {
+        title,
+        subjectId: subjectId || subjects[0]?.id || '',
+        tags
+      }, (progress, file) => {
         setUploadProgress(progress);
+        setCurrentFile(file.name);
+      }, uploadFile);
+
+      result.uploaded.forEach((uploadedFile) => {
+        if (onUploadSuccess) onUploadSuccess(uploadedFile);
       });
+
       setIsUploading(false);
-      if (onUploadSuccess) onUploadSuccess(res);
+      if (result.failures.length) {
+        const failedFiles = result.failures.map(({ file }) => file);
+        setFiles(failedFiles);
+        setTitle(failedFiles.length === 1 ? getUploadTitle(failedFiles[0]) : '');
+        const failureDetails = result.failures
+          .map(({ file, error: uploadError }) => `${file.name}: ${uploadError}`)
+          .join('؛ ');
+        setError(`تم رفع ${result.uploaded.length} من ${files.length} بنجاح. تعذر رفع: ${failureDetails}`);
+        return;
+      }
+
+      resetForm();
       onClose();
-      // Reset
-      setFile(null);
-      setTitle('');
-      setTags('');
     } catch (err) {
       setIsUploading(false);
       setError(err.message || 'حدث خطأ أثناء الرفع');
     }
+  };
+
+  const resetForm = () => {
+    setFiles([]);
+    setTitle('');
+    setTags('');
+    setUploadProgress(0);
+    setCurrentFile('');
+    setError(null);
   };
 
   return (
@@ -89,6 +114,7 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
           </div>
           <button
             onClick={onClose}
+            disabled={isUploading}
             className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition"
           >
             <X className="w-5 h-5" />
@@ -107,9 +133,20 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
+            aria-label="اختيار ملفات للرفع"
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              if (e.target !== fileInputRef.current) fileInputRef.current?.click();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
             className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition ${
-              file
+              files.length
                 ? 'border-emerald-500/60 bg-emerald-950/20'
                 : 'border-slate-700 hover:border-indigo-500/60 bg-slate-950/60'
             }`}
@@ -119,6 +156,8 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
               ref={fileInputRef}
               onChange={handleFileChange}
               className="hidden"
+              data-click-sound="off"
+              multiple
               accept=".pdf,video/*,image/*,audio/*"
             />
             {/* Native Mobile Camera trigger */}
@@ -127,25 +166,35 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
               ref={cameraInputRef}
               onChange={handleFileChange}
               className="hidden"
+              data-click-sound="off"
               accept="image/*"
               capture="environment"
             />
 
-            {file ? (
-              <div className="text-center">
+            {files.length ? (
+              <div className="text-center w-full">
                 <div className="w-12 h-12 mx-auto mb-2 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-400">
                   <Check className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-bold text-white truncate max-w-xs">{file.name}</p>
-                <p className="text-xs text-slate-400 mt-1">{(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                <p className="text-sm font-bold text-white">
+                  {files.length === 1 ? files[0].name : `تم اختيار ${files.length} ملفات`}
+                </p>
+                <div className="mt-2 max-h-20 overflow-y-auto text-xs text-slate-400">
+                  {files.slice(0, 4).map((selectedFile) => (
+                    <p key={`${selectedFile.name}-${selectedFile.size}`} className="truncate">
+                      {selectedFile.name} · {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                    </p>
+                  ))}
+                  {files.length > 4 && <p>و {files.length - 4} ملفات أخرى</p>}
+                </div>
               </div>
             ) : (
               <div className="text-center">
                 <div className="w-12 h-12 mx-auto mb-2 bg-indigo-500/20 rounded-full flex items-center justify-center text-indigo-400">
                   <Upload className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-semibold text-slate-200">اسحب وأفلت الملف هنا، أو انقر للاختيار</p>
-                <p className="text-xs text-slate-400 mt-1">PDF، MP4، PNG، JPG، MP3 (حتى 1 جيجابايت)</p>
+                <p className="text-sm font-semibold text-slate-200">اسحب الملفات هنا، أو انقر للاختيار</p>
+                <p className="text-xs text-slate-400 mt-1">يمكن اختيار حتى 20 ملف PDF معاً؛ 1 جيجابايت لكل ملف</p>
               </div>
             )}
           </div>
@@ -162,18 +211,24 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
             </button>
           </div>
 
-          {/* Title input */}
-          <div>
+          {/* One title applies to a single file; batches use each filename as the title. */}
+          {files.length === 1 && <div>
             <label className="text-xs font-medium text-slate-300 block mb-1.5">عنوان الملف / الدرس</label>
             <input
               type="text"
               required
+              maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="مثال: محاضرة قوانين الحركة - الفصل الأول"
               className="w-full bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none transition"
             />
-          </div>
+          </div>}
+          {files.length > 1 && (
+            <p className="text-xs text-slate-400">
+              سيُستخدم اسم كل ملف PDF كعنوان مستقل. يمكنك رفع ملفات الفيديو والصور والصوت بشكل منفصل.
+            </p>
+          )}
 
           {/* Subject Selector */}
           <div>
@@ -207,7 +262,7 @@ export default function UploadModal({ isOpen, onClose, subjects = [], onUploadSu
           {isUploading && (
             <div className="space-y-1.5 pt-2">
               <div className="flex justify-between text-xs text-indigo-300">
-                <span>جارٍ الرفع والتجهيز في السحابة...</span>
+                <span>جارٍ رفع {currentFile}...</span>
                 <span>{uploadProgress}%</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
